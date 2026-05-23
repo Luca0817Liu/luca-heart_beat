@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数学律动 - 心脏物理动力学模拟</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter, Space Grotesk, JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons Library CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #050505;
+            color: #a1a1aa;
+            margin: 0;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .font-display {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+        /* Custom styled slider tracks and thumbs to match modern aesthetic */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #18181b;
+            height: 4px;
+            border-radius: 9999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: currentColor;
+            cursor: pointer;
+            transition: transform 0.1s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+        /* Hidden scrollbar for elegant Aside panels */
+        aside::-webkit-scrollbar {
+            width: 4px;
+        }
+        aside::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        aside::-webkit-scrollbar-thumb {
+            background: #27272a;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row relative">
+    <!-- 1. Left Sidebar Panels (Controls & Mathematical Telemetry) -->
+    <aside class="w-full lg:w-80 xl:w-96 border-b lg:border-b-0 lg:border-r border-white/5 flex flex-col p-8 z-10 bg-[#0a0a0a] overflow-y-auto shrink-0 h-auto lg:h-screen lg:max-h-screen">
+        <!-- Sidebar Header -->
+        <div class="mb-8 flex items-start justify-between">
+            <div>
+                <h1 class="text-white font-medium text-lg tracking-tight flex items-center gap-2 font-display">
+                    数学律动
+                </h1>
+                <p class="text-xs text-zinc-500 mt-1">单文件离线版 v2.0</p>
+            </div>
+            <button
+                id="btn-download-self"
+                class="flex items-center gap-1.5 py-1.5 px-2.5 rounded border border-white/5 bg-zinc-950/40 text-zinc-400 hover:text-white hover:border-white/15 transition-all cursor-pointer font-mono text-[9px] uppercase tracking-wider font-bold"
+                title="将整个网页下载为独立的离线 HTML 应用程序"
+            >
+                <i data-lucide="download" class="w-3 h-3"></i>
+                <span>打包 HTML</span>
+            </button>
+        </div>
+
+        <!-- Sidebar Content -->
+        <div class="space-y-8 flex-1">
+            <!-- Simulation Controls Section -->
+            <div id="simulation-controls" class="w-full space-y-6">
+                <!-- Play / Pause Action Trigger -->
+                <div class="flex flex-col sm:flex-row lg:flex-col gap-3">
+                    <button
+                        id="btn-play-pause"
+                        class="flex-1 py-2.5 px-4 rounded text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 border cursor-pointer select-none transition-colors duration-200 bg-white text-black hover:bg-zinc-200 border-transparent"
+                    >
+                        <i data-lucide="play" class="w-3.5 h-3.5 animate-pulse"></i>
+                        <span id="txt-play-pause">开启脉动</span>
+                    </button>
+                    <button
+                        id="btn-regenerate"
+                        class="py-2.5 px-4 bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 active:text-white border border-white/5 rounded text-xs font-bold uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
+                        title="使用动态随机种子重新计算所有物理粒子"
+                    >
+                        <i data-lucide="refresh-cw" id="icon-regenerate" class="w-3.5 h-3.5"></i>
+                        <span>重置粒子种子</span>
+                    </button>
+                </div>
+
+                <!-- Aura Color Palette Selection Section -->
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center">
+                        <label class="text-[10px] uppercase tracking-widest text-zinc-500 font-bold block">
+                            光晕坐标光谱
+                        </label>
+                        <button
+                            id="btn-random-color"
+                            class="text-[10px] font-mono text-zinc-400 hover:text-white transition-colors duration-150 uppercase tracking-widest cursor-pointer font-bold flex items-center gap-1"
+                            title="随机生成完整心形光晕十六进制色彩"
+                        >
+                            <span>🎲 随机色彩</span>
+                        </button>
+                    </div>
+                    <div id="palette-grid" class="grid grid-cols-2 gap-2">
+                        <!-- Populated Dynamically via JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Geometry Constants Sliders Section -->
+                <div class="space-y-4">
+                    <label class="text-[10px] uppercase tracking-widest text-zinc-500 font-bold block">
+                        几何动力学参数
+                    </label>
+
+                    <!-- Beats Per Second / Fps -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-zinc-400 font-mono">心脏脉动频率</span>
+                            <span id="lbl-fps" class="font-mono text-pink-400">6.0 Hz</span>
+                        </div>
+                        <input
+                            type="range"
+                            id="slider-fps"
+                            min="10"
+                            max="120"
+                            step="5"
+                            value="60"
+                            class="w-full"
+                        />
+                    </div>
+
+                    <!-- Size scale multiplier -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-zinc-400 font-mono">空间缩放因子 (放大)</span>
+                            <span id="lbl-scale" class="font-mono text-pink-400">11.0x</span>
+                        </div>
+                        <input
+                            type="range"
+                            id="slider-scale"
+                            min="0.6"
+                            max="1.5"
+                            step="0.05"
+                            value="1.0"
+                            class="w-full"
+                        />
+                    </div>
+
+                    <!-- Single particle pixel diameter -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-zinc-400 font-mono">粒子像素直径</span>
+                            <span id="lbl-partsize" class="font-mono text-pink-400">2.0 像素</span>
+                        </div>
+                        <input
+                            type="range"
+                            id="slider-partsize"
+                            min="1.0"
+                            max="3.5"
+                            step="0.1"
+                            value="2.0"
+                            class="w-full"
+                        />
+                    </div>
+
+                    <!-- Particle Density mathematical multiplier -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-zinc-400 font-mono">基础粒子密度基数</span>
+                            <span id="lbl-density" class="font-mono text-pink-400">5,000</span>
+                        </div>
+                        <input
+                            type="range"
+                            id="slider-density"
+                            min="0.3"
+                            max="1.5"
+                            step="0.1"
+                            value="1.0"
+                            class="w-full"
+                        />
+                    </div>
+                </div>
+
+                <!-- Interactive Gravity Sparks Slider -->
+                <div class="pt-1">
+                    <button
+                        id="btn-sparkles"
+                        class="w-full py-2 px-3 rounded border text-left text-[11px] font-mono cursor-pointer transition-colors duration-200 flex items-center justify-between bg-zinc-900 border-white/10 text-white"
+                    >
+                        <span class="flex items-center gap-1.5">
+                            <i data-lucide="sparkles" class="w-3 h-3 text-pink-400"></i>
+                            <span>交互式引力火花</span>
+                        </span>
+                        <span id="txt-sparkles-state" class="text-[10px] uppercase font-bold text-pink-400">开启</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mathematical Telemetry Dashboard -->
+            <div id="math-stats-panel" class="w-full space-y-6 pt-2 border-t border-white/5">
+                <!-- 1. Core Parametric formulas -->
+                <section>
+                    <label class="text-[10px] uppercase tracking-widest text-zinc-500 font-bold block mb-3">
+                        心脏核心数学方程
+                    </label>
+                    <div class="bg-zinc-900/50 rounded p-3 font-mono text-[11px] leading-relaxed border border-white/5 space-y-2">
+                        <div class="text-zinc-600 font-mono text-[10px]"># 参变量 t ∈ [0, 2π]</div>
+                        <div class="text-zinc-300 font-medium font-mono">X = 17 * sin³(t)</div>
+                        <div class="text-zinc-300 font-medium font-mono">Y = -(16cos(t) - 5cos(2t) - 3cos(3t))</div>
+                    </div>
+                </section>
+
+                <!-- 2. Scatter Volume Probability parameters -->
+                <section>
+                    <label class="text-[10px] uppercase tracking-widest text-zinc-500 font-bold block mb-3">
+                        散布分布状态
+                    </label>
+                    <div class="grid grid-cols-2 gap-3 text-[11px]">
+                        <div class="bg-zinc-950 border border-white/5 p-3 rounded">
+                            <div class="text-zinc-500 font-semibold mb-0.5 uppercase tracking-wider text-[9px]">β-分布对数概率</div>
+                            <div class="text-white font-medium italic font-mono text-xs">0.150</div>
+                        </div>
+                        <div class="bg-zinc-950 border border-white/5 p-3 rounded">
+                            <div class="text-zinc-500 font-semibold mb-0.5 uppercase tracking-wider text-[9px]">收缩挤压力度</div>
+                            <div class="text-white font-medium italic font-mono text-xs">-0.42</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. Realtime Coordinate Telemetry -->
+                <section class="space-y-3">
+                    <label class="text-[10px] uppercase tracking-widest text-zinc-500 font-bold block">
+                        实时参数遥测
+                    </label>
+                    <div class="grid grid-cols-2 gap-3 font-mono text-xs text-zinc-400">
+                        <div class="flex justify-between items-center py-1 border-b border-white/5">
+                            <span class="text-zinc-500 text-[10px] uppercase tracking-wider">实时刷新率</span>
+                            <span id="tel-fps" class="text-white font-semibold">60 FPS</span>
+                        </div>
+                        <div class="flex justify-between items-center py-1 border-b border-white/5">
+                            <span class="text-zinc-500 text-[10px] uppercase tracking-wider">活跃粒子总数</span>
+                            <span id="tel-count" class="text-white font-semibold">5,200</span>
+                        </div>
+                        <div class="flex justify-between items-center py-1 border-b border-white/5">
+                            <span class="text-zinc-500 text-[10px] uppercase tracking-wider">简谐谐振频率</span>
+                            <span id="tel-osc" class="text-white font-semibold">0.00 Hz</span>
+                        </div>
+                        <div class="flex justify-between items-center py-1 border-b border-white/5">
+                            <span class="text-zinc-500 text-[10px] uppercase tracking-wider">当前舒缩相位</span>
+                            <span id="tel-phase" class="font-semibold text-pink-400">心缩期 (Systole)</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 4. Target Oscillation Sequence slider indicator -->
+                <div class="pt-2">
+                    <div class="flex justify-between items-center text-[10px] font-mono text-zinc-500 mb-2">
+                        <span class="uppercase tracking-wider">周期简谐振荡序列帧</span>
+                        <span id="lbl-frame">00/30</span>
+                    </div>
+                    <div class="w-full bg-zinc-900 h-1 rounded-full overflow-hidden">
+                        <div id="bar-frame" class="h-full bg-pink-400 transition-all duration-75" style="width: 0%; box-shadow: 0 0 8px #f472b6;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar footer status -->
+        <div class="pt-6 mt-6 border-t border-white/5 flex items-center justify-between text-xs text-zinc-500 font-mono">
+            <div class="flex items-center gap-2.5">
+                <div id="dot-indicator" class="w-2 h-2 rounded-full animate-pulse bg-pink-400" style="box-shadow: 0 0 10px #f472b6;"></div>
+                <span class="text-zinc-300 font-medium">实时物理渲染激活中</span>
+            </div>
+            <span class="text-[10px] text-zinc-650 font-semibold font-mono">离线便携版</span>
+        </div>
+    </aside>
+
+    <!-- 2. Main Live Canvas Stage Workspace -->
+    <main class="flex-1 relative flex flex-col items-center justify-center bg-[#050505] h-[550px] sm:h-[600px] lg:h-screen p-4">
+        <!-- Interactive Dot Grid Mesh overlays the view -->
+        <div class="absolute inset-0 opacity-15 pointer-events-none z-10" style="background-image: radial-gradient(#27272a 1px, transparent 1px); background-size: 24px 24px;"></div>
+
+        <!-- High contrast blur background aura glow -->
+        <div id="ambient-glow" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[350px] h-[350px] rounded-full blur-[110px] opacity-[0.14] pointer-events-none transition-all duration-1000 z-0 bg-pink-400"></div>
+
+        <!-- Core Canvas Viewport container -->
+        <div id="canvas-container" class="w-full h-full relative z-0 flex items-center justify-center">
+            <canvas id="simulation-canvas" class="w-full h-full block cursor-crosshair"></canvas>
+        </div>
+
+        <!-- Absolute positioning metadata overlays in screen corner -->
+        <div class="absolute top-8 right-8 text-right font-mono text-[10px] space-y-1 text-zinc-600 tracking-wider hidden sm:block pointer-events-none z-20">
+            <p>单帧延迟: 10毫秒 (Δt)</p>
+            <p>屏幕物理中心: 420.0, 340.0</p>
+            <p id="tel-colorbg" class="text-pink-400">心脏基础色彩: #FF2A5F</p>
+        </div>
+
+        <!-- Metric layout indexes in bottom corner -->
+        <div class="absolute bottom-8 left-12 hidden md:flex gap-12 text-[10px] uppercase tracking-[0.2em] font-semibold text-zinc-500 pointer-events-none z-20">
+            <div class="flex flex-col gap-1">
+                <span class="text-white">空间粒子散落模式</span>
+                <span class="text-zinc-600 font-mono">心脏内部 / β-分布</span>
+            </div>
+            <div class="flex flex-col gap-1">
+                <span class="text-white">核心动力算法</span>
+                <span class="text-zinc-600 font-mono">分形收缩 & 正弦简谐</span>
+            </div>
+            <div class="flex flex-col gap-1">
+                <span class="text-white">画布物理渲染分辨率</span>
+                <span class="text-zinc-600 font-mono" id="tel-resolution">840x680像素</span>
+            </div>
+        </div>
+    </main>
+
+    <!-- JavaScript Simulator Implementation -->
+    <script>
+        // 1. Color Palette declarations
+        let colorPalettes = [
+            { id: "cherry-blossom", name: "🌸 樱花粉色", primaryColor: "#FF2A5F" },
+            { id: "crimson-fire", name: "🔥 炽烈深红", primaryColor: "#EF4444" },
+            { id: "astral-violet", name: "🌌 幽邃幻紫", primaryColor: "#A855F7" },
+            { id: "quantum-cyan", name: "🧪 量子苍青", primaryColor: "#06B6D4" },
+            { id: "emerald-pulse", name: "💚 翡翠灵绿", primaryColor: "#10B981" },
+            { id: "solar-aurum", name: "☀️ 耀光真金", primaryColor: "#F59E0B" },
+            { id: "cosmic-rainbow", name: "🌈 宇宙霓虹", primaryColor: "rainbow" }
+        ];
+
+        // 2. State variables
+        let activeConfig = {
+            isPlaying: true,
+            fps: 60,
+            sizeMultiplier: 1.0,
+            particleSize: 2.0,
+            particlesDensity: 1.0,
+            colorPaletteId: "cherry-blossom",
+            isInteractive: true
+        };
+
+        let currentFrameIndex = 0;
+        let activePalette = colorPalettes[0];
+        let sparkles = [];
+        let mouseState = { x: 0, y: 0, active: false };
+        let liveFpsVal = 60;
+
+        // 3. Mathematical constant calculations
+        const CANVAS_WIDTH = 840;
+        const CANVAS_HEIGHT = 680;
+        const CENTER_X = CANVAS_WIDTH / 2;
+        const CENTER_Y = CANVAS_HEIGHT / 2;
+        const ENLARGE = 11;
+
+        function heartFunction(t) {
+            const x = 17 * Math.pow(Math.sin(t), 3);
+            const y = -(16 * Math.cos(t) - 5 * Math.cos(2 * t) - 3 * Math.cos(3 * t));
+            return {
+                x: x * ENLARGE + CENTER_X,
+                y: y * ENLARGE + CENTER_Y
+            };
+        }
+
+        function scatterInside(x, y, beta = 0.15) {
+            const r1 = Math.random() || 0.0001;
+            const r2 = Math.random() || 0.0001;
+            const ratioX = -beta * Math.log(r1);
+            const ratioY = -beta * Math.log(r2);
+            return {
+                x: x - ratioX * (x - CENTER_X),
+                y: y - ratioY * (y - CENTER_Y)
+            };
+        }
+
+        // Apply visual attraction force simulation logic
+        function shrink(x, y, ratio) {
+            const dxRef = x - CENTER_X;
+            const dyRef = y - CENTER_Y;
+            const distSq = dxRef * dxRef + dyRef * dyRef || 1;
+            const force = -1.0 / Math.pow(distSq, 0.6);
+            return {
+                x: x - ratio * force * dxRef,
+                y: y - ratio * force * dyRef
+            };
+        }
+
+        // Parametric heartbeat wave driver
+        function curve(p) {
+            return (4 * Math.sin(4 * p)) / (2 * Math.PI);
+        }
+
+        // Apply spatial relative positioning coordinates
+        function calcPosition(x, y, ratio) {
+            const dxRef = x - CENTER_X;
+            const dyRef = y - CENTER_Y;
+            const distSq = dxRef * dxRef + dyRef * dyRef || 1;
+            const force = 1.0 / Math.pow(distSq, 0.42);
+            const jitterX = Math.floor(Math.random() * 3) - 1;
+            const jitterY = Math.floor(Math.random() * 3) - 1;
+            return {
+                x: x - ratio * force * dxRef + jitterX,
+                y: y - ratio * force * dyRef + jitterY
+            };
+        }
+
+        // 4. Heart Simulations seed compiler
+        class HeartSimulation {
+            constructor(densityMultiplier) {
+                this.totalFrames = 30;
+                this.generateHeartData(densityMultiplier);
+            }
+
+            generateHeartData(densityMultiplier) {
+                this.points = [];
+                this.edgePoints = [];
+                this.centerPoints = [];
+                this.frames = {};
+
+                const basePointsCount = Math.floor(1000 * densityMultiplier);
+                const tempPointsSet = new Set();
+
+                while (this.points.length < basePointsCount) {
+                    const t = Math.random() * 2 * Math.PI;
+                    const pt = heartFunction(t);
+                    const roundedKey = `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+                    if (!tempPointsSet.has(roundedKey)) {
+                        tempPointsSet.add(roundedKey);
+                        this.points.push(pt);
+                    }
+                }
+
+                this.points.forEach((pt) => {
+                    for (let i = 0; i < 3; i++) {
+                        this.edgePoints.push(scatterInside(pt.x, pt.y, 0.05));
+                    }
+                });
+
+                const centerPointsCount = Math.floor(5000 * densityMultiplier);
+                for (let i = 0; i < centerPointsCount; i++) {
+                    const randomBasePt = this.points[Math.floor(Math.random() * this.points.length)];
+                    this.centerPoints.push(scatterInside(randomBasePt.x, randomBasePt.y, 0.27));
+                }
+
+                for (let f = 0; f < this.totalFrames; f++) {
+                    this.calcFrame(f);
+                }
+            }
+
+            calcFrame(f) {
+                const p = (f / this.totalFrames) * 2 * Math.PI;
+                const ratio = 15 * curve(p);
+                const haloR = Math.floor(4 + 6 * (1 + curve(p)));
+                const baseHaloNum = Math.floor(1500 + 2000 * Math.pow(Math.abs(curve(p)), 2));
+
+                const particles = [];
+                const haloSet = new Set();
+
+                for (let i = 0; i < baseHaloNum; i++) {
+                    const t = Math.random() * 2 * Math.PI;
+                    let pt = heartFunction(t);
+                    pt = shrink(pt.x, pt.y, haloR);
+                    
+                    const key = `${Math.floor(pt.x)},${Math.floor(pt.y)}`;
+                    if (!haloSet.has(key)) {
+                        haloSet.add(key);
+                        const xOffset = Math.floor(Math.random() * 121) - 60;
+                        const yOffset = Math.floor(Math.random() * 121) - 60;
+                        particles.push({
+                            x: pt.x + xOffset,
+                            y: pt.y + yOffset,
+                            size: Math.random() > 0.33 ? 1 : 2
+                        });
+                    }
+                }
+
+                this.points.forEach((pt) => {
+                    const moved = calcPosition(pt.x, pt.y, ratio);
+                    particles.push({ x: moved.x, y: moved.y, size: Math.floor(Math.random() * 3) + 1 });
+                });
+
+                this.edgePoints.forEach((pt) => {
+                    const moved = calcPosition(pt.x, pt.y, ratio);
+                    particles.push({ x: moved.x, y: moved.y, size: Math.floor(Math.random() * 2) + 1 });
+                });
+
+                this.centerPoints.forEach((pt) => {
+                    const moved = calcPosition(pt.x, pt.y, ratio);
+                    particles.push({ x: moved.x, y: moved.y, size: Math.floor(Math.random() * 2) + 1 });
+                });
+
+                this.frames[f] = { points: particles };
+            }
+        }
+
+        let simulationInstance = new HeartSimulation(activeConfig.particlesDensity);
+
+        // 5. Build dynamic DOM interface
+        function populatePalettes() {
+            const grid = document.getElementById("palette-grid");
+            grid.innerHTML = "";
+
+            colorPalettes.forEach((palette) => {
+                const isSelected = activeConfig.colorPaletteId === palette.id;
+                const btn = document.createElement("button");
+                btn.className = `py-2 px-3 rounded text-left text-[11px] font-mono border cursor-pointer transition-colors duration-200 flex items-center justify-between ${
+                    isSelected 
+                        ? "bg-zinc-900 text-white border-white/10" 
+                        : "bg-zinc-950/40 text-zinc-400 border-white/5 hover:border-white/10"
+                }`;
+                
+                const isRainbow = palette.primaryColor === "rainbow";
+                const displayColor = isRainbow ? "#e879f9" : palette.primaryColor;
+                const displayBg = isRainbow ? "linear-gradient(45deg, #ff2a5f, #06b6d4, #f59e0b)" : palette.primaryColor;
+                const displayShadow = isRainbow ? "0 0 8px rgba(232,121,249,0.6)" : `0 0 6px ${palette.primaryColor}`;
+
+                btn.innerHTML = `
+                    <span class="truncate">${palette.name.split(" ").slice(1).join(" ")}</span>
+                    <span class="w-2 h-2 rounded-full flex-shrink-0 ml-2" style="background: ${isRainbow ? 'none' : displayBg}; background-image: ${isRainbow ? displayBg : 'none'}; box-shadow: ${displayShadow};"></span>
+                `;
+
+                btn.onclick = () => {
+                    activeConfig.colorPaletteId = palette.id;
+                    activePalette = palette;
+                    updateUITheme();
+                    populatePalettes();
+                };
+
+                grid.appendChild(btn);
+            });
+        }
+
+        function updateUITheme() {
+            const displayColor = activePalette.primaryColor === "rainbow" ? "#e879f9" : activePalette.primaryColor;
+            
+            // Adjust slider tracks focus accent colors
+            const ranges = document.querySelectorAll('input[type="range"]');
+            ranges.forEach(r => {
+                r.style.color = displayColor;
+            });
+
+            // Adjust ambient backdrop glows
+            const glow = document.getElementById("ambient-glow");
+            if (glow) glow.style.backgroundColor = displayColor;
+
+            // Adjust telemetry label color indicators
+            const labelColor = document.getElementById("tel-colorbg");
+            if (labelColor) {
+                labelColor.textContent = `心脏基础色彩: ${activePalette.primaryColor === "rainbow" ? "霓虹幻彩 (动态波形)" : activePalette.primaryColor.toUpperCase()}`;
+                labelColor.style.color = displayColor;
+            }
+
+            const lbls = ["lbl-fps", "lbl-scale", "lbl-partsize", "lbl-density", "tel-phase", "txt-sparkles-state"];
+            lbls.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.style.color = displayColor;
+            });
+
+            // Adjust play/pause state borders
+            const playPauseBtn = document.getElementById("btn-play-pause");
+            if (playPauseBtn) {
+                playPauseBtn.style.borderColor = activePalette.primaryColor === "rainbow" ? "#e879f920" : `${activePalette.primaryColor}20`;
+            }
+            
+            const frameProgress = document.getElementById("bar-frame");
+            if (frameProgress) {
+                frameProgress.style.backgroundColor = displayColor;
+                frameProgress.style.boxShadow = `0 0 8px ${displayColor}`;
+            }
+
+            const dotIndicator = document.getElementById("dot-indicator");
+            if (dotIndicator) {
+                dotIndicator.style.backgroundColor = displayColor;
+                dotIndicator.style.boxShadow = `0 0 10px ${displayColor}`;
+            }
+        }
+
+        // Random Hex generator
+        function generateRandomHex() {
+            const chars = "56789ABCDEF";
+            let color = "#";
+            for (let i = 0; i < 6; i++) {
+                color += chars[Math.floor(Math.random() * chars.length)];
+            }
+            return color;
+        }
+
+        document.getElementById("btn-random-color").onclick = () => {
+            const hex = generateRandomHex();
+            const id = `custom-random-${Date.now()}`;
+            const randomized = { id, name: `🎲 自定义 ${hex}`, primaryColor: hex };
+            
+            // Filter other customs out to keep grid tidy
+            colorPalettes = colorPalettes.filter(p => !p.id.startsWith("custom-random-"));
+            colorPalettes.unshift(randomized);
+            
+            activeConfig.colorPaletteId = id;
+            activePalette = randomized;
+            updateUITheme();
+            populatePalettes();
+        };
+
+        // Hex to RGB parser (helper for canvas opacity overlays)
+        function hexToRgb(hex) {
+            const cleaned = hex.startsWith("#") ? hex.slice(1) : hex;
+            const num = parseInt(cleaned, 16);
+            return `${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}`;
+        }
+
+        // Download entire standalone self webpage
+        document.getElementById("btn-download-self").onclick = () => {
+            const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], { type: "text/html" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "parametric_heart_simulation.html";
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        };
+
+        // Set controls callbacks
+        const playPauseBtn = document.getElementById("btn-play-pause");
+        playPauseBtn.onclick = () => {
+            activeConfig.isPlaying = !activeConfig.isPlaying;
+            playPauseBtn.className = `flex-1 py-2.5 px-4 rounded text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 border cursor-pointer select-none transition-colors duration-200 ${
+                activeConfig.isPlaying 
+                    ? "bg-zinc-900/40 text-zinc-300 hover:text-white border-white/5" 
+                    : "bg-white text-black hover:bg-zinc-200 border-transparent"
+            }`;
+            playPauseBtn.innerHTML = activeConfig.isPlaying 
+                ? `<i data-lucide="pause" class="w-3.5 h-3.5"></i><span>暂停模拟</span>` 
+                : `<i data-lucide="play" class="w-3.5 h-3.5 animate-pulse"></i><span>开启脉动</span>`;
+
+            lucide.createIcons();
+            updateUITheme();
+        };
+
+        document.getElementById("btn-regenerate").onclick = () => {
+            const icon = document.getElementById("icon-regenerate");
+            icon.classList.add("animate-spin");
+            setTimeout(() => {
+                simulationInstance.generateHeartData(activeConfig.particlesDensity);
+                icon.classList.remove("animate-spin");
+            }, 200);
+        };
+
+        // Track Slider changes
+        document.getElementById("slider-fps").oninput = (e) => {
+            activeConfig.fps = parseInt(e.target.value);
+            document.getElementById("lbl-fps").textContent = `${(activeConfig.fps / 10).toFixed(1)} 赫兹`;
+        };
+
+        document.getElementById("slider-scale").oninput = (e) => {
+            activeConfig.sizeMultiplier = parseFloat(e.target.value);
+            document.getElementById("lbl-scale").textContent = `${(11.0 * activeConfig.sizeMultiplier).toFixed(1)}倍`;
+        };
+
+        document.getElementById("slider-partsize").oninput = (e) => {
+            activeConfig.particleSize = parseFloat(e.target.value);
+            document.getElementById("lbl-partsize").textContent = `${activeConfig.particleSize.toFixed(1)} 像素`;
+        };
+
+        document.getElementById("slider-density").oninput = (e) => {
+            const prev = activeConfig.particlesDensity;
+            activeConfig.particlesDensity = parseFloat(e.target.value);
+            document.getElementById("lbl-density").textContent = Math.floor(5000 * activeConfig.particlesDensity).toLocaleString() + " 颗";
+            
+            // Recompute seed automatically if density updates
+            if (activeConfig.particlesDensity !== prev) {
+                simulationInstance.generateHeartData(activeConfig.particlesDensity);
+            }
+        };
+
+        const sparkBtn = document.getElementById("btn-sparkles");
+        sparkBtn.onclick = () => {
+            activeConfig.isInteractive = !activeConfig.isInteractive;
+            sparkBtn.className = `w-full py-2 px-3 rounded border text-left text-[11px] font-mono cursor-pointer transition-colors duration-200 flex items-center justify-between ${
+                activeConfig.isInteractive ? "bg-zinc-900 border-white/10 text-white" : "bg-transparent border-white/5 text-zinc-500 hover:border-white/10"
+            }`;
+            const stateLabel = document.getElementById("txt-sparkles-state");
+            stateLabel.textContent = activeConfig.isInteractive ? "开启" : "关闭";
+            stateLabel.style.color = activeConfig.isInteractive ? (activePalette.primaryColor === "rainbow" ? "#e879f9" : activePalette.primaryColor) : "#71717a";
+        };
+
+        // 6. Setup interactive Canvas listeners
+        const canvas = document.getElementById("simulation-canvas");
+        const container = document.getElementById("canvas-container");
+        const ctx = canvas.getContext("2d");
+
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = Math.max(rect.height, 500);
+            const resLabel = document.getElementById("tel-resolution");
+            if (resLabel) resLabel.textContent = `${canvas.width}x${canvas.height}像素`;
+        }
+
+        window.addEventListener("resize", resizeCanvas);
+        resizeCanvas();
+
+        function traceMousePosition(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            mouseState.x = clientX - rect.left;
+            mouseState.y = clientY - rect.top;
+            mouseState.active = true;
+        }
+
+        canvas.onmousemove = (e) => traceMousePosition(e.clientX, e.clientY);
+        canvas.onmouseleave = () => mouseState.active = false;
+        canvas.ontouchmove = (e) => {
+            if (e.touches.length > 0) {
+                traceMousePosition(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        };
+        canvas.ontouchend = () => mouseState.active = false;
+
+        // 7. Core Tick Simulation animate frame
+        let lastTickTime = performance.now();
+        let lastFpsCountTime = performance.now();
+        let drawnFramesCounter = 0;
+
+        function renderLoop(timeNow) {
+            const dt = timeNow - lastTickTime;
+            lastTickTime = timeNow;
+
+            drawnFramesCounter++;
+            if (timeNow - lastFpsCountTime >= 1000) {
+                liveFpsVal = Math.round((drawnFramesCounter * 1000) / (timeNow - lastFpsCountTime));
+                document.getElementById("tel-fps").textContent = `${liveFpsVal} FPS`;
+                drawnFramesCounter = 0;
+                lastFpsCountTime = timeNow;
+            }
+
+            // Paint motion trail transparency
+            ctx.fillStyle = "rgba(10, 10, 12, 0.22)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const sim = simulationInstance;
+            
+            if (activeConfig.isPlaying) {
+                const speedScale = activeConfig.fps / 60;
+                currentFrameIndex = (currentFrameIndex + speedScale) % sim.totalFrames;
+            }
+
+            const frameVal = Math.floor(currentFrameIndex);
+            const framePoints = sim.frames[frameVal]?.points || [];
+
+            // Update UI sequence indicators
+            const lblFrame = document.getElementById("lbl-frame");
+            if (lblFrame) lblFrame.textContent = `${frameVal + 1 < 10 ? '0' : ''}${frameVal + 1}/30`;
+            
+            const barFrame = document.getElementById("bar-frame");
+            if (barFrame) barFrame.style.width = `${((frameVal + 1) / sim.totalFrames) * 100}%`;
+
+            const center_x = canvas.width / 2;
+            const center_y = canvas.height / 2;
+            const mapScale = Math.min(canvas.width / 840, canvas.height / 680) * activeConfig.sizeMultiplier;
+
+            // Compute oscillator indicators
+            const phaseStep = (frameVal / sim.totalFrames) * 2 * Math.PI;
+            const waveValue = curve(phaseStep);
+            document.getElementById("tel-osc").textContent = `${(waveValue * 10).toFixed(2)} 赫兹`;
+
+            const isSystole = waveValue > 0.05;
+            const phaseLabel = document.getElementById("tel-phase");
+            if (phaseLabel) {
+                phaseLabel.textContent = isSystole ? "收缩期 (Systole)" : "舒张期 (Diastole)";
+                phaseLabel.style.color = isSystole ? (activePalette.primaryColor === "rainbow" ? "#e879f9" : activePalette.primaryColor) : "#71717a";
+            }
+
+            document.getElementById("tel-count").textContent = framePoints.length.toLocaleString() + " 颗";
+
+            // Setup Neon Bloom effect
+            ctx.shadowBlur = 6;
+            ctx.shadowColor = activePalette.primaryColor === "rainbow" ? "#e879f9" : activePalette.primaryColor;
+
+            // Render each active pixel particles
+            framePoints.forEach((p, idx) => {
+                const rx = p.x - 420;
+                const ry = p.y - 340;
+                const drawX = center_x + rx * mapScale;
+                const drawY = center_y + ry * mapScale;
+
+                const scalar = Math.max(1, p.size * (activeConfig.particleSize / 2));
+                
+                if (activePalette.primaryColor === "rainbow") {
+                    const hue = (idx + Math.floor(currentFrameIndex * 12)) % 360;
+                    ctx.fillStyle = `hsl(${hue}, 95%, 65%)`;
+                } else {
+                    ctx.fillStyle = activePalette.primaryColor;
+                }
+                ctx.fillRect(drawX, drawY, scalar, scalar);
+            });
+
+            ctx.shadowBlur = 0;
+
+            // Update & Paint Gravity Touch sparkles
+            if (activeConfig.isInteractive) {
+                if (mouseState.active && Math.random() < 0.45) {
+                    for (let i = 0; i < 2; i++) {
+                        sparkles.push({
+                            x: mouseState.x,
+                            y: mouseState.y,
+                            vx: (Math.random() - 0.5) * 4,
+                            vy: -Math.random() * 3 - 1,
+                            life: 1.0,
+                            size: Math.random() * 2 + 1
+                        });
+                    }
+                }
+
+                const remainingSp = [];
+                ctx.shadowBlur = 4;
+                ctx.shadowColor = activePalette.primaryColor === "rainbow" ? "#e879f9" : activePalette.primaryColor;
+
+                sparkles.forEach((s) => {
+                    s.x += s.vx;
+                    s.y += s.vy;
+                    s.life -= 0.025;
+
+                    if (s.life > 0) {
+                        if (activePalette.primaryColor === "rainbow") {
+                            const hue = Math.floor(s.x + s.y + currentFrameIndex * 8) % 360;
+                            ctx.fillStyle = `hsla(${hue}, 95%, 65%, ${s.life})`;
+                        } else {
+                            ctx.fillStyle = `rgba(${hexToRgb(activePalette.primaryColor)}, ${s.life})`;
+                        }
+                        ctx.fillRect(s.x, s.y, s.size, s.size);
+                        remainingSp.push(s);
+                    }
+                });
+
+                sparkles = remainingSp;
+                ctx.shadowBlur = 0;
+            }
+
+            requestAnimationFrame(renderLoop);
+        }
+
+        // Initialize App UI
+        populatePalettes();
+        updateUITheme();
+        lucide.createIcons();
+        requestAnimationFrame(renderLoop);
+    </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "Beating Heart Particle Simulation",
+  "description": "An interactive, elegant beating heart particle physics simulation using HTML5 Canvas, modeled after custom Python parametric math formulas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
